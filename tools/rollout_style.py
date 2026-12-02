@@ -5,7 +5,7 @@
 1. H1 下插入「节首信息条」；
 2. 重写「本章学习目标」（4–6 条三维目标，逐章不同，消除重复）；
 3. 学习目标后插入「前置知识卡」；
-4. 独立习题后插入课次块（T=◇ 课堂活动块四段 / P=◆ 实训块七段）；
+4. 独立习题后插入课次块（T=◇ 课堂活动块四段 / P=◆ 实训块六段）；
 5. 本章小结后不追加章末部件；
    2026-11-10 口径变更：换场景总表 / 章末评价 / 本章提示页 / AI 侧栏
    四类章末部件全部取消，重跑本脚本不得把它们加回来（AI 内容只保留在附录 L 选读）；
@@ -28,6 +28,16 @@ DATA 中 tself / pself / checks 的历史题号已泛化为「本章独立习题
 属旧章号契约。新结构：`app/core/security.py` 在第 6 章（认证内存版），`app/core/database.py`
 在第 8 章 8.1（数据模块建库）；第 6、7 章无 `database.py`。脚本已停用、DATA 历史原文不改，
 此处仅记录口径变化，避免考古时误按旧契约解读。
+
+2026-11-28 实训块新体例：模板改为六段「现场与问题 / 关键判断 / 实施步骤 / 故障排查 /
+交付与验收 / 课后扩展」，字段见 `PRACTICE_REQUIRED` 与 `render_practice()`，规范见
+`docs/2026-11-28-实训块写法规范.md`。DATA 仍是 26 章历史数据，缺少新字段时 `render_practice()`
+直接报错，不再回退到旧六段；为新章生成实训块时，按 `EXAMPLE_PRACTICE` 的结构提供数据。
+
+2026-12-01 实训块 v2：模板收敛为三段「实训目的 / 实施步骤 / 故障排查」，判断表改为三列
+（待定的问题 / 本实训的选择 / 其他做法的不足），步骤改为四段（待定的问题 / 依据 / 实现要点 /
+完成标志），实现要点用 ①②③④ 段落分点，删除“常见偏差”“交付与验收”“课后扩展”；
+规范同步升为 v2。DATA 为历史六段数据，`render_practice()` 对缺 `purpose` 等新字段直接报错。
 
 只处理需要铺开的章；04/05/08/15 已是样板或已合并，跳过。
 """
@@ -648,6 +658,159 @@ def _ensure_historical():
             '本脚本的章号、课次号与节号全部失效。确需考古请设 ALLOW_HISTORICAL_ROLLOUT=1。')
 
 
+PRACTICE_REQUIRED = ('title', 'scene', 'purpose', 'criteria', 'decisions', 'steps', 'trouble')
+
+PRACTICE_SECTIONS = (
+    '### 一、实训目的',
+    '### 二、实施步骤',
+    '### 三、故障排查',
+)
+
+_CIRCLED = ('①', '②', '③', '④')
+
+_DISCOURAGED = re.compile(r'你|本章|下一章|上一章|第\s*\d+\s*章')
+
+EXAMPLE_PRACTICE = dict(
+    title='单位数据的落库与错误分层',
+    note='> **课堂达标（B 档）**：五条接口路径 + 四类错误码。完整达成（教师版）为教师参考，不作为学生及格条件。',
+    scene=[
+        '单位数据目前保存在内存列表中：重启服务后 `/departments` 返回空列表，新增的记录全部消失；同一个 `dept_code` 可以被写入两次；长度远超上限的 `full_name` 也能写入成功。`duty.db` 尚不存在，参数错误、业务拒绝与资源不存在也混在同一类响应里。',
+    ],
+    purpose='目的是把记录持久化到 SQLite，在写入入口建立约束，并按来源区分错误码。',
+    criteria=[
+        '重启服务后单位记录仍在，`duty.db` 中 `departments` 表存在；',
+        '列表、详情、新增、修改、删除五条路径均可用，分页返回 `items` 与 `total`；',
+        '重复编码返回 400，不存在的资源返回 404，参数不合法返回 422。',
+    ],
+    decisions=[
+        ('记录存放在哪里', 'SQLite 文件 `duty.db`，经 `engine` 与 `Session` 读写', '继续使用内存列表或 JSON：重启即丢失，多个请求看不到同一份数据'),
+        ('约束由谁执行', '主键、唯一、长度约束写入表定义', '全部写在业务代码里：绕过接口的写入不受约束'),
+        ('错误如何分层', '422 参数校验、400 业务规则、404 资源不存在、500 未捕获异常', '统一返回 400：调用方无法区分输入错误与业务拒绝'),
+    ],
+    steps=[
+        ('数据库基础设施与建表',
+         '`engine`、`SessionLocal`、`Base`、`get_db` 各自的职责，以及表在启动流程的哪一步创建。',
+         '6.1 的四个数据库角色。',
+         ['在 `app/core/database.py` 中定义连接串，用 `create_engine` 与 `sessionmaker` 建 `engine`、`SessionLocal`；',
+          '用 `declarative_base()` 得到 `Base`；`get_db` 写成生成器，`yield` 会话并在 `finally` 中关闭；',
+          '`Department` 在 `model.py` 中继承 `Base`，主键、唯一与长度约束写在列定义上；',
+          '在 `main.py` 导入模型后执行 `Base.metadata.create_all(bind=engine)`。'],
+         '启动后 `duty.db` 出现 `departments` 表，种子写入后记录数为 2；`/health` 返回 200。'),
+        ('六文件与读写',
+         '会话从哪一层进入，读写逻辑放在哪一层，控制器保留到什么程度。',
+         '6.2 的数据读写机制、4.4 的分层职责。',
+         ['`crud.py` 的函数首参接收 `Session`，内部只做查询、写入与删除；',
+          '`service.py` 调用 `crud`，承担查重与 404 判断等业务规则；controller 用 `Depends(get_db)` 取得会话并转交 service；',
+          '请求体用 `DepartmentCreate`、`DepartmentUpdate`，响应统一用 `DepartmentOut`。'],
+         '新增返回 201，详情已存在返回 200、不存在返回 404，删除返回 204。'),
+        ('分页与响应结构',
+         '`page`、`page_size`、`offset`、`limit` 之间如何换算，总数在哪一次查询中统计。',
+         '6.3 的分页参数与返回结构。',
+         ['`param.py` 中定义 `DepartmentQueryParams`，`page` 默认 1、`page_size` 默认 10，并设上限；',
+          'service 中先按同一组过滤条件执行 `count()`，再带 `offset`、`limit` 取当页数据，`offset = (page - 1) * page_size`；',
+          '页码越界时返回空 `items`，`total` 保持真实总数；',
+          '`schema.py` 中 `DepartmentPage` 声明 `items` 与 `total`；列表查询统一带 `order_by`，排序键固定。'],
+         '种子数据分两页取全，无重复；页码越界时 `items` 为空、`total` 不变。'),
+        ('错误分层与验证',
+         '四类错误分别由哪一层产生，响应中的提示如何定位到具体规则。',
+         '6.4 的错误分层。',
+         ['请求体与查询参数由 Pydantic 模型约束，缺字段或越界时框架返回 422；',
+          'service 写入前按 `dept_code` 查询，已存在时抛出 `HTTPException(status_code=400)`；查不到资源时抛出 404；',
+          '修改用 `model_dump(exclude_unset=True)`，只覆盖请求中出现的字段；',
+          '未捕获异常保持 500，不转换成 400。'],
+         '缺少必填字段返回 422；重复编码返回 400；不存在的编码返回 404；修改成功返回 200，未提交的字段保持原值。'),
+        ('验证与提交',
+         '哪些行为需要在重启前后各验证一次，九条接口验证如何留痕。',
+         '6.1 的持久化、6.3 的分页、6.4 的错误码。',
+         ['按九条接口逐条请求，记录真实状态码与响应体；',
+          '新增记录后重启服务，再查列表与详情，确认记录仍在；',
+          '检查 `git status`，确认 `duty.db` 不在待提交列表中；`.gitignore` 缺少时补上，已被跟踪时执行 `git rm --cached duty.db`；',
+          '提交信息写明本次改动的范围。'],
+         '九条接口验证全部通过，状态码取自真实响应；重启服务后单位记录仍在；`git status` 无未提交改动。'),
+    ],
+    trouble=[
+        ('列表总数不对', '过滤条件是否加在 `count()` 之前'),
+        ('新增重复不报错', '唯一约束或先查重逻辑是否缺失'),
+        ('详情返回 500', '查不到时是否抛出 404，而非直接访问空对象字段'),
+        ('翻页出现重复记录', '列表是否带固定 `order_by`'),
+        ('重启后单位记录消失', '是否仍用内存版 `model.py`；`create_all` 是否执行'),
+        ('新增提示缺 `db`', '`crud.py` 的签名是否仍为内存版'),
+        ('启动后提示 `no such table`', '模型是否在 `main.py` 导入，`create_all` 是否执行'),
+        ('`duty.db` 出现在提交中', '`.gitignore` 是否覆盖，必要时 `git rm --cached duty.db`'),
+        ('422 被当作服务异常', '参数校验由框架在进入函数前完成，查看响应 `detail` 的 `loc`'),
+    ],
+)
+
+
+def _practice_errors(pr):
+    errs = []
+    for key in PRACTICE_REQUIRED:
+        if not pr.get(key):
+            errs.append(f'缺少 {key}')
+    if errs:
+        return errs
+    if not 2 <= len(pr['decisions']) <= 3:
+        errs.append('decisions 须为 2–3 条')
+    elif any(len(row) != 3 for row in pr['decisions']):
+        errs.append('decisions 每条须为（待定的问题, 本实训的选择, 其他做法的不足）三元组')
+    if not 3 <= len(pr['criteria']) <= 5:
+        errs.append('criteria 须为 3–5 条')
+    if not 3 <= len(pr['steps']) <= 5:
+        errs.append('steps 须为 3–5 步')
+    else:
+        for row in pr['steps']:
+            if len(row) != 5:
+                errs.append('steps 每步须为（标题, 待定的问题, 依据, 实现要点列表, 完成标志）五元组')
+                break
+            if not 3 <= len(row[3]) <= 4:
+                errs.append('实现要点须为 3–4 条')
+                break
+    if not 4 <= len(pr['trouble']) <= 12:
+        errs.append('trouble 须为 4–12 行')
+    for para in pr['scene'] + [pr['purpose']]:
+        hit = _DISCOURAGED.search(para)
+        if hit:
+            errs.append(f'scene/purpose 含禁用表述「{hit.group(0)}」')
+    return errs
+
+
+def render_practice(lesson, pr, ch=''):
+    """按《实训块写法规范》v2 渲染三段实训块，返回 Markdown 文本。"""
+    errs = _practice_errors(pr)
+    if errs:
+        where = f'第 {ch} 章' if ch else '实训块'
+        raise ValueError(
+            f'{where}未按新体例提供数据：' + '；'.join(errs) +
+            '。DATA 为 26 章历史数据，须按 docs/2026-11-28-实训块写法规范.md（v2）补全后再生成。')
+
+    lines = [f'## ◆ 实训 {lesson}-1：{pr["title"]}', '']
+    if pr.get('note'):
+        lines += [pr['note'], '']
+
+    lines += ['### 一、实训目的', '']
+    for para in pr['scene']:
+        lines += [para, '']
+    lines += [pr['purpose'], '', '完成后应看到：', '']
+    lines += [f'- {x}' for x in pr['criteria']]
+    lines += ['', '为达成上述结果，需先确定三个问题：', '']
+    lines += ['| 待定的问题 | 本实训的选择 | 其他做法的不足 |',
+              '| --- | --- | --- |']
+    lines += [f'| {a} | {b} | {c} |' for a, b, c in pr['decisions']]
+
+    lines += ['', '### 二、实施步骤', '']
+    for i, (title, judge, basis, points, done) in enumerate(pr['steps'], 1):
+        lines += [f'**{i}. {title}**', '', f'待定的问题：{judge}', '',
+                  f'依据：{basis}', '', '实现要点：', '']
+        for mark, point in zip(_CIRCLED, points):
+            lines += [f'{mark} {point}', '']
+        lines += [f'完成标志：{done}', '']
+
+    lines += ['### 三、故障排查', '',
+              '| 现象 | 先检查什么 |', '| --- | --- |']
+    lines += [f'| {a} | {b} |' for a, b in pr['trouble']]
+    return '\n'.join(lines)
+
+
 def build(ch):
     _ensure_historical()
     p = next(BOOK.glob(f'{ch}-*.md'))
@@ -685,18 +848,7 @@ def build(ch):
         block += [f'**回链**：本章目标与习题逐条对应，见章末「本章小结与自检」。']
     else:
         pr = d['practice']
-        block = [f'## ◆ 实训 {d["lesson"]}：{p.stem.split("-",1)[1]}（对应课次 {d["lesson"]} · {d["hours"]} 学时）', '']
-        block += ['### 一、任务目标与验收', '', '| 目标 | 验收标志 |', '| --- | --- |']
-        block += [f'| {a} | {b} |' for a, b in pr['task']]
-        block += ['', '### 二、课前准备', ''] + [f'- {x}' for x in pr['prepare']]
-        block += ['', '### 三、操作步骤', '']
-        for i, (doing, cmd, exp, err) in enumerate(pr['steps'], 1):
-            block += [f'{i}. **{doing}**', f'   - 做什么：{doing}', f'   - 命令：`{cmd}`', f'   - 预期输出：{exp}', f'   - 做错会看到什么：{err}']
-        block += ['', '### 四、排错清单', '', '| 现象 | 先查什么 |', '| --- | --- |']
-        block += [f'| {a} | {b} |' for a, b in pr['trouble']]
-        block += ['', '### 五、提交与验收', '', pr['submit'], '', '### 六、课后扩展', '']
-        block += [f'- {x}' for x in pr['extend']]
-        block += ['', '### 七、回链', '', f'- {pr["back"]}']
+        block = render_practice(d['lesson'], pr, ch).split('\n')
     block_text = '\n'.join(block)
     # 插在本章小结前
     text = text.replace('## 本章小结', block_text + '\n\n## 本章小结', 1)

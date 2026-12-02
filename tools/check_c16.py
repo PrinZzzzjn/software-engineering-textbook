@@ -40,7 +40,7 @@ K_CARD_RE = re.compile(r'K-0\d')
 BACKREF_RE = re.compile(r'(?:第\s*5\s*章|本章)\s*5\.(\d+)')
 OLD_SECTION_RE = re.compile(r'5\.1\.\d+')
 SECTION_RE = re.compile(r'^## 5\.(\d+)', re.M)
-EX_HEAD_RE = re.compile(r'^#### 习题 (\d+-\d+)', re.M)
+EX_HEAD_RE = re.compile(r'^#### (\d+-\d+)', re.M)
 FLAT_FILE_RE = re.compile(r'\*\*代码 [^*]*\*\*\s*·\s*`(schemas|deps)\.py`')
 
 ANCHORS = (

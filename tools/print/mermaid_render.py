@@ -111,3 +111,20 @@ def render(block: str, out_dir: Path) -> Path:
 def render_all(blocks: list[str], out_dir: Path) -> dict[str, Path]:
     """批量渲染，返回 哈希 → 图片路径 的映射。"""
     return {hash_block(block): render(block, out_dir) for block in blocks}
+
+
+def render_png(block: str, out_dir: Path) -> Path:
+    """渲染单个 mermaid 块为 300 dpi 级 PNG，供 Word 使用。"""
+    digest = f"{hash_block(block)}-{_config_signature()}-png"
+    target = out_dir / f"{digest}.png"
+    if target.exists():
+        return target
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / "diagram.mmd"
+        source.write_text(block, encoding="utf-8")
+        png = Path(tmp) / "diagram.png"
+        _run_mmdc(source, png, png=True)
+        shutil.move(str(png), target)
+    return target

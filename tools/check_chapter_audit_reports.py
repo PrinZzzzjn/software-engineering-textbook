@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 CHAPTERS = ROOT / "软件工程实践-2.0"
 REPORTS = ROOT / "docs" / "章节审查"
-BASELINE = REPORTS / "00-审查前SHA256.txt"
+BASELINE = REPORTS / "00-审查基线补正_SHA256.txt"
 
 H2 = [
     "## 一、本章路线",

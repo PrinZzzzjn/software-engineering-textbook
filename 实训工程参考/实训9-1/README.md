@@ -32,7 +32,7 @@
 | --- | --- | --- |
 | 9.1 | 授权、角色、最小权限与权限边界表 | 本 README 第三节权限矩阵 |
 | 9.2 / 代码 9-2-1 | `get_current_admin_user` | `app/core/security.py` |
-| 9.2 / 9.3 | 管理员账号来源、`admin/admin123` | 8-1 已有 `service.create_admin` 与启动 seed，直接复用 |
+| 9.2 / 9.3 | 管理员账号来源、`admin/admin123` | `app/scripts/create_admin.py`（教材 9-2-2，本工程已补）；启动 seed 复用 8-1 的 `service.create_admin` |
 | 9.3 / 代码 9-3-1 | 列表返回模型 | `app/modules/user/schema.py` 的 `UserPage` |
 | 9.3 / 代码 9-3-2 | 分页参数 | `app/modules/user/param.py` |
 | 9.3 / 代码 9-3-3 | 分页查询 | `app/modules/user/crud.py` 的 `list_page` |
@@ -164,6 +164,9 @@
     │   ├── core/
     │   │   ├── database.py
     │   │   └── security.py
+    │   ├── scripts/
+    │   │   ├── __init__.py
+    │   │   └── create_admin.py
     │   └── modules/
     │       ├── department/       六文件
     │       ├── personnel/        六文件

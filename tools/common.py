@@ -146,7 +146,8 @@ def _structure_one(p):
     n = int(p.name[:2])
     secs = [f'{a}.{b}' for a, b in re.findall(r'^## (\d+)\.(\d+) ', t, re.M)]
     need = {
-        '学习目标': bool(re.search(r'^## 本章学习目标', t, re.M)),
+        # 2026-11-30：本章学习目标移出正文，另编成册。
+        '无本章学习目标段': not re.search(r'^## 本章学习目标', t, re.M),
         '代码编号': _code_caption_ok(t),
         # 2026-11-10 口径变更：换场景总表 / 章末评价 / 本章提示页 / AI 侧栏
         # 四类章末部件全部取消，判据反向，防止体例脚本重跑时回归。
@@ -156,17 +157,18 @@ def _structure_one(p):
         '无AI侧栏': not re.search(r'^## AI 侧栏', t, re.M) and 'AI 了解性侧栏' not in t,
         # 2026-11-10 C13：四段式改三段，引导练习段全部取消；判据防体例脚本重跑回归。
         '无引导练习段': not re.search(r'^## .*引导练习', t, re.M),
-        '有独立习题段': bool(re.search(r'^## .*独立习题', t, re.M)),
+        # 2026-11-30：示范例题移出正文，独立习题改名思考题。
+        '有思考题段': bool(re.search(r'^## .*思考题', t, re.M)),
         # 2026-11-12 C19：概念讲解外壳取消；讲解小节提为带序号二级标题（N.k），
-        # 示范例题 / 独立习题改为无编号二级标题，与「本章小结」同级。
+        # 思考题改为无编号二级标题，与「本章小结」同级。
         # 一章内只有讲解小节带序号；防体例脚本重跑把旧结构注回来。
         '无概念讲解段': not re.search(r'^## .*概念讲解', t, re.M),
         '有编号讲解小节': bool(secs),
         '讲解小节编号连续': secs == [f'{n}.{i}' for i in range(1, len(secs) + 1)],
-        '示范例题无编号': bool(re.search(r'^## 示范例题[ \t]*\r?$', t, re.M)),
-        '独立习题无编号': bool(re.search(r'^## 独立习题[ \t]*\r?$', t, re.M)),
+        '无示范例题段': not re.search(r'^## .*示范例题', t, re.M),
+        '思考题无编号': bool(re.search(r'^## 思考题[ \t]*\r?$', t, re.M)),
         '无三位节号标题': not re.search(r'^### \d+\.\d+\.\d+ ', t, re.M),
-        '无带号段标题': not re.search(r'^## \d+\.[23] (示范例题|独立习题)[ \t]*\r?$', t, re.M),
+        '无带号段标题': not re.search(r'^## \d+\.[23] (示范例题|独立习题|思考题)[ \t]*\r?$', t, re.M),
     }
     return need
 
@@ -198,6 +200,15 @@ def _goal_text(t):
     return m.group(1) if m else ''
 
 
+def _archive_goal_text(num: int) -> str:
+    path = ROOT / 'docs' / '正文删减留存' / '本章学习目标汇编.md'
+    if not path.exists():
+        return ''
+    text = read(path)
+    m = re.search(rf'^## 第\s*{num}\s*章[^\n]*\n(.*?)(?=^## |\Z)', text, re.M | re.S)
+    return m.group(1) if m else ''
+
+
 def _norm(s):
     return re.sub(r'\s+', '', s)
 
@@ -211,6 +222,8 @@ def check_goals(book, args):
     counts = {}
     for p in files:
         body = _goal_text(read(p))
+        if not body:
+            body = _archive_goal_text(int(p.name[:2]))
         whole[_norm(body)].append(p.name[:2])
         items_of = [re.sub(r'^\s*\d+\.\s*', '', l).strip() for l in body.splitlines() if l.strip()]
         counts[p.name[:2]] = len([x for x in items_of if not x.startswith('读完')])
@@ -335,13 +348,13 @@ def check_numbering(book, args):
     nums = sorted(int(p.name[:2]) for p in chaps)
     continuous = nums == list(range(1, 25))
     bad_prefix = []
-    head_re = re.compile(r'^#### 习题 (\d+-\d+)(.*)$', re.M)
+    head_re = re.compile(r'^#### (\d+-\d+)(.*)$', re.M)
     book_heads = {}
     for p in chaps:
         n = int(p.name[:2])
         for m in head_re.finditer(read(p)):
             if int(m.group(1).split('-')[0]) != n:
-                bad_prefix.append(f'{p.name}: 习题 {m.group(1)}')
+                bad_prefix.append(f'{p.name}: {m.group(1)}')
             book_heads[m.group(1)] = m.group(0).strip()
     ans = book / '98-参考答案.md'
     answer_heads = {}
@@ -395,14 +408,14 @@ def check_bloom(book, args):
     """
     per_chapter = {}
     for p in chapters(book):
-        per_chapter[p.name[:2]] = len(re.findall(r'^#### 习题 \d+-\d+', read(p), re.M))
+        per_chapter[p.name[:2]] = len(re.findall(r'^#### \d+-\d+', read(p), re.M))
     total = sum(per_chapter.values())
     too_few = [n for n, c in per_chapter.items() if c < 2]
     errs = []
     if too_few:
-        errs.append(f'每章少于 2 道独立习题: {",".join(too_few)}')
+        errs.append(f'每章少于 2 道思考题: {",".join(too_few)}')
     return _res(not too_few, {
-        '独立习题数': total,
+        '思考题数': total,
         '每章最少习题数': min(per_chapter.values()) if per_chapter else 0,
     }, errs)
 

@@ -25,7 +25,7 @@ import pathlib
 from common import DEFAULT_BOOK, read
 
 CH_RE = re.compile(r'^(\d{2})-(.+)\.md$')
-EX_HEAD_RE = re.compile(r'^#### 习题 (\d+-\d+)(.*)$', re.M)
+EX_HEAD_RE = re.compile(r'^#### (\d+-\d+)(.*)$', re.M)
 
 
 def _chapters(book):

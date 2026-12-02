@@ -37,7 +37,7 @@
 | 11.2 / 代码 11-2-3 | 24 小时补齐、高峰并列 | `get_duty_time_distribution` |
 | 11.2 | 统计代码归属：无 model/crud | `analytics/` 只有 schema/service/controller |
 | 11.2 | 返回结构三条要求 | README 3.2 与验收表 |
-| 11.3 / 代码 11-3-1 | 只读不用事务、写入失败回滚 | README 3.3 与课后扩展 |
+| 11.3 / 代码 11-3-1 | 只读不用事务、写入失败回滚 | README 3.3 与课后扩展（教材正文已移出，归档于 `docs/正文删减留存/实训课后扩展汇编.md`） |
 | 11.4 / 代码 11-4-1 | 年份格式与人员存在检查 | `_load_records` |
 | 11.4 / 代码 11-4-2 | 两个只读接口与 `response_model` | `controller.py` |
 | 11.4 | 三条对账关系 | `验证记录.md` 与测试 |
