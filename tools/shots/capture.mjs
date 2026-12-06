@@ -29,19 +29,22 @@ const HIDE_CSS = `
   [data-testid="stStatusWidget"], [data-testid="stAppDeployButton"],
   #MainMenu, header[data-testid="stHeader"] { display: none !important; }
   /* 放大截图中的文字，使其在 Word 版心宽度下接近正文可读大小 */
-  html, body, [class*="st-"] { font-size: 28px !important; }
-  p, label, span, li, div, input, textarea, button, [data-baseweb="select"] * { font-size: 28px !important; line-height: 1.45 !important; }
+  html, body, [class*="st-"] { font-size: 30px !important; }
+  p, label, span, li, div, input, textarea, button, [data-baseweb="select"] * { font-size: 30px !important; line-height: 1.45 !important; }
   [data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label,
-  [data-testid="stMarkdownContainer"] p, [data-testid="stCaptionContainer"] p { font-size: 28px !important; }
-  [data-testid="stMetricValue"] { font-size: 3rem !important; }
+  [data-testid="stMarkdownContainer"] p, [data-testid="stCaptionContainer"] p { font-size: 30px !important; }
+  [data-testid="stMetricValue"] { font-size: 3.2rem !important; }
   [data-testid="stMetricLabel"] p, [data-testid="stMetricLabel"] label { font-size: 1.2rem !important; }
-  .stDataFrame, [data-testid="stDataFrame"], [data-testid="stTable"] { font-size: 24px !important; }
-  h1 { font-size: 2.6rem !important; }
-  h2 { font-size: 2rem !important; }
-  h3, [data-testid="stSubheader"] { font-size: 1.7rem !important; }
+  .stDataFrame, [data-testid="stDataFrame"], [data-testid="stTable"] { font-size: 26px !important; }
+  /* dataframe 画布文字不受 CSS font-size 影响，用 zoom 补偿 */
+  [data-testid="stDataFrame"] { zoom: 1.35 !important; }
+  [data-testid="stJson"] { zoom: 1.35 !important; }
+  h1 { font-size: 2.8rem !important; }
+  h2 { font-size: 2.1rem !important; }
+  h3, [data-testid="stSubheader"] { font-size: 1.8rem !important; }
   /* 放宽输入控件高度，避免字大后拥挤 */
-  [data-baseweb="input"] input, [data-baseweb="select"] > div { min-height: 58px !important; }
-  .stButton button, .stFormSubmitButton button { min-height: 58px !important; padding: 0.6rem 1.1rem !important; font-size: 28px !important; }
+  [data-baseweb="input"] input, [data-baseweb="select"] > div { min-height: 62px !important; }
+  .stButton button, .stFormSubmitButton button { min-height: 62px !important; padding: 0.6rem 1.1rem !important; font-size: 30px !important; }
   /* 收紧页面边距，让内容占满画面 */
   .block-container { padding-top: 2rem !important; padding-bottom: 1rem !important; max-width: 100% !important; }
 `;
