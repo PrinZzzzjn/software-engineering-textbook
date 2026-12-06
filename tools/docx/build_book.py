@@ -32,7 +32,7 @@ SOURCE = REPO_ROOT / "软件工程实践-2.0"
 
 FRONT = [("00-前言.md", "前言")]
 CHAPTER_GLOB = ("0[1-9]-*.md", "1[0-9]-*.md", "2[0-4]-*.md")
-APPENDIX = ("术语表.md", "术语表")
+APPENDIX = None  # 术语表不放入合集（保留源文件 术语表.md）
 
 # 专题起始章号 → 目录一级标题
 PARTS = {
@@ -294,8 +294,9 @@ def main(argv=None) -> int:
             add_part_section(doc, PARTS[number], start=not body_started)
             body_started = True
         titles.append(add_body_section(doc, path.name))
-    for filename, header in (APPENDIX,):
-        add_appendix(doc, filename, header)
+    if APPENDIX is not None:
+        for filename, header in (APPENDIX,):
+            add_appendix(doc, filename, header)
 
     doc.core_properties.title = "软件工程实践（2.0）"
     doc.core_properties.subject = "教材合集"
