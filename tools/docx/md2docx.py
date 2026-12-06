@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 from docx import Document
 from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
@@ -376,7 +377,8 @@ class DocxBuilder:
 
     def _add_picture(self, src: str, caption, alt: str = "") -> None:
         """插入 Markdown 图片段：相对 base_dir 解析，按版心宽缩放。"""
-        path = Path(src)
+        raw = unquote(src)
+        path = Path(raw)
         if not path.is_absolute():
             path = (self.base_dir or Path.cwd()) / path
         if not path.exists():
