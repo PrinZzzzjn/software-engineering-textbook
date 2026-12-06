@@ -11,7 +11,8 @@
  */
 import {createRequire} from "node:module";
 import {spawn} from "node:child_process";
-import {mkdirSync, readFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readFileSync, rmSync} from "node:fs";
+import {tmpdir} from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 
@@ -91,25 +92,61 @@ async function newPage(browser, height = 900) {
     return page;
 }
 
-async function loginIfNeeded(page) {
-    const username = await page.$('input[aria-label="用户名"]');
-    if (!username) return false;
-    await username.click({clickCount: 3});
-    await username.type("admin");
-    const password = await page.$('input[aria-label="密码"]');
-    await password.click({clickCount: 3});
-    await password.type("admin123");
-    await page.evaluate(() => {
-        const button = [...document.querySelectorAll("button")]
-            .find((item) => item.innerText.replace(/\s/g, "").includes("登录"));
-        if (!button) throw new Error("找不到登录按钮");
-        button.click();
+async function setInput(page, ariaLabel, value) {
+    const selector = `input[aria-label="${ariaLabel}"]`;
+    await page.waitForSelector(selector, {timeout: 10000});
+    await page.click(selector, {clickCount: 3});
+    await page.keyboard.press("Backspace");
+    await page.type(selector, value, {delay: 20});
+    // 确保 React/Streamlit 受控输入拿到值
+    await page.evaluate((sel, val) => {
+        const el = document.querySelector(sel);
+        if (!el) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set;
+        setter.call(el, val);
+        el.dispatchEvent(new Event("input", {bubbles: true}));
+        el.dispatchEvent(new Event("change", {bubbles: true}));
+    }, selector, value);
+}
+
+async function loginIfNeeded(page, readyText = null) {
+    let username = await page.$('input[aria-label="用户名"]');
+    if (!username) {
+        try {
+            await page.waitForSelector('input[aria-label="用户名"]', {timeout: 15000});
+        } catch {
+            return false; // 15 秒内没出现登录表单，视为已登录
+        }
+    }
+    await wait(1500);
+    await setInput(page, "用户名", "admin");
+    await setInput(page, "密码", "admin123");
+    const clicked = await page.evaluate(() => {
+        const form = document.querySelector('form[data-testid="stForm"]');
+        const btn = form?.querySelector('button[kind="secondaryFormSubmit"], button')
+            || [...document.querySelectorAll("button")]
+                .find((item) => item.innerText.replace(/\s/g, "").includes("登录"));
+        if (!btn) return false;
+        btn.click();
+        return true;
     });
-    await page.waitForFunction(
-        () => document.body.innerText.includes("退出登录"),
-        {timeout: 15000},
-    );
-    return true;
+    if (!clicked) await page.keyboard.press("Enter");
+
+    const deadline = Date.now() + 30000;
+    while (Date.now() < deadline) {
+        await wait(1000);
+        const hasLogin = await page.$('input[aria-label="用户名"]');
+        if (!hasLogin) {
+            if (!readyText) return true;
+            const hasReady = await page.evaluate(
+                (t) => document.body.innerText.includes(t), readyText,
+            );
+            if (hasReady) return true;
+            // 表单消失但目标内容还没出来（rerun 中间态），继续等
+        }
+    }
+    const body = await page.evaluate(() => document.body.innerText.slice(0, 800));
+    throw new Error(`登录未生效，页面仍停留在登录态：\n${body}`);
 }
 
 async function shot(page, url, outPath, {height = 900, login = false, readyText = null} = {}) {
@@ -117,7 +154,7 @@ async function shot(page, url, outPath, {height = 900, login = false, readyText 
     await page.setViewport({width: 1440, height, deviceScaleFactor: 2});
     try {
         await page.goto(url, {waitUntil: "networkidle2", timeout: 60000});
-        if (login) await loginIfNeeded(page);
+        if (login) await loginIfNeeded(page, readyText);
         if (readyText) {
             await page.waitForFunction(
                 (text) => document.body.innerText.includes(text),
@@ -144,7 +181,8 @@ async function shot(page, url, outPath, {height = 900, login = false, readyText 
     } catch (error) {
         const dump = outPath.replace(/\.png$/, ".error.png");
         await page.screenshot({path: dump}).catch(() => {});
-        throw new Error(`${url} 截图失败：${error.message}（现场：${dump}）`);
+        const body = await page.evaluate(() => document.body.innerText.slice(0, 500)).catch(() => "");
+        throw new Error(`${url} 截图失败：${error.message}\n页面文本：${body}\n现场：${dump}`);
     }
 }
 
@@ -170,8 +208,134 @@ async function capture15(browser) {
     await page.close();
 }
 
-async function capture19() {
-    throw new Error("第 19 章截图在 Task 3 实现");
+async function waitBackend(url, timeoutMs = 60000) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+        try {
+            const res = await fetch(url);
+            if (res.ok) return;
+        } catch {
+            // 还没起来
+        }
+        await wait(500);
+    }
+    throw new Error(`后端未就绪：${url}`);
+}
+
+async function seedRecords(baseUrl) {
+    const loginRes = await fetch(`${baseUrl}/users/login`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({username: "admin", password: "admin123"}),
+    });
+    if (!loginRes.ok) throw new Error(`造数登录失败：${loginRes.status}`);
+    const {access_token} = await loginRes.json();
+
+    const pad = (value) => String(value).padStart(2, "0");
+    const hours = [6, 10, 14, 18];
+    const records = [];
+    for (let month = 1; month <= 12; month += 1) {
+        [5, 18].forEach((day, index) => {
+            const hour = hours[(month + index) % hours.length];
+            records.push({
+                personnel_certificate_number: "P001",
+                workstation_id: "W001",
+                start_time: `2026-${pad(month)}-${pad(day)}T${pad(hour)}:00:00`,
+                end_time: `2026-${pad(month)}-${pad(day)}T${pad(hour + 4)}:00:00`,
+                status: "normal",
+            });
+        });
+    }
+    for (const month of [2, 4, 6, 8, 10, 12]) {
+        records.push({
+            personnel_certificate_number: "P002",
+            workstation_id: "W002",
+            start_time: `2026-${pad(month)}-08T09:00:00`,
+            end_time: `2026-${pad(month)}-08T13:00:00`,
+            status: "normal",
+        });
+    }
+    for (const record of records) {
+        const res = await fetch(`${baseUrl}/duty-records`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${access_token}`,
+            },
+            body: JSON.stringify(record),
+        });
+        if (!res.ok) {
+            throw new Error(`新增执勤记录失败（${res.status}）：${await res.text()}`);
+        }
+    }
+    console.log(`  ✓ 扩充演示数据：${records.length} 条（临时库）`);
+}
+
+async function portInUse(url) {
+    try {
+        await fetch(url, {signal: AbortSignal.timeout(1500)});
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+async function capture19(browser) {
+    console.log("第 19 章：基础版/美化版效果图");
+    const refRoot = path.join(REPO_ROOT, "项目参考");
+    const tmp = mkdtempSync(path.join(tmpdir(), "duty-shots-"));
+    const dbUrl = "sqlite:///" + path.join(tmp, "shots.db").replace(/\\/g, "/");
+    try {
+        if (await portInUse("http://127.0.0.1:8000/health")) {
+            throw new Error("端口 8000 已被占用，先停止旧后端再出图");
+        }
+        const backend = launchApp(
+            path.join(refRoot, "duty-simplified"),
+            ["-m", "uvicorn", "main:app", "--port", "8000"],
+            {DATABASE_URL: dbUrl},
+        );
+        try {
+            await waitBackend("http://127.0.0.1:8000/health");
+        } catch (error) {
+            console.error(backend.log());
+            throw error;
+        }
+        await seedRecords("http://127.0.0.1:8000");
+
+        await launchStreamlit(path.join(refRoot, "duty_frontend_basic"), "app.py", 8502);
+        await launchStreamlit(path.join(refRoot, "duty_frontend"), "app.py", 8501);
+
+        const outDir = path.join(FIGURES, "19");
+        const page = await newPage(browser);
+        await shot(page, "http://127.0.0.1:8502/", path.join(outDir, "19-1-基础版首页.png"), {
+            height: 1400,
+            login: true,
+            readyText: "系统功能",
+        });
+        await shot(page, "http://127.0.0.1:8501/", path.join(outDir, "19-2-美化版首页.png"), {
+            height: 1400,
+            login: true,
+            readyText: "单位管理",
+        });
+        await shot(page, encodeURI("http://127.0.0.1:8501/数据统计"),
+            path.join(outDir, "19-3-美化版统计页.png"), {
+                height: 1800,
+                login: true,
+                readyText: "24 小时执勤分布",
+            });
+        await page.close();
+    } finally {
+        for (const child of procs) {
+            if (!child.killed && child.exitCode === null) child.kill();
+        }
+        procs.length = 0;
+        await wait(1000);
+        try {
+            rmSync(tmp, {recursive: true, force: true});
+        } catch (error) {
+            console.warn(`  ! 临时目录未清理：${tmp}（${error.code}）`);
+        }
+    }
 }
 
 async function main() {
