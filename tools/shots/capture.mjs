@@ -299,6 +299,149 @@ async function portInUse(url) {
     }
 }
 
+
+async function capture14(browser) {
+    console.log("第 14 章：最小页面效果图");
+    const appDir = path.join(__dirname, "apps");
+    await launchStreamlit(appDir, "14_最小页面.py", 8514);
+    const outDir = path.join(FIGURES, "14");
+    const page = await newPage(browser);
+    await shot(page, "http://127.0.0.1:8514/", path.join(outDir, "14-3-最小页面运行效果.png"), {
+        height: 900, readyText: "按钮累计点击次数",
+    });
+    await page.close();
+}
+
+async function capture16(browser) {
+    console.log("第 16 章：数据展示三态效果图");
+    const appDir = path.join(__dirname, "apps");
+    await launchStreamlit(appDir, "16_数据展示.py", 8516);
+    const outDir = path.join(FIGURES, "16");
+    const page = await newPage(browser);
+    await shot(page, "http://127.0.0.1:8516/?section=list", path.join(outDir, "16-2-正常列表状态.png"), {
+        height: 900, readyText: "共 3 条",
+    });
+    await shot(page, "http://127.0.0.1:8516/?section=empty", path.join(outDir, "16-3-空数据状态.png"), {
+        height: 900, readyText: "暂无单位数据",
+    });
+    await shot(page, "http://127.0.0.1:8516/?section=error", path.join(outDir, "16-4-错误状态.png"), {
+        height: 900, readyText: "无法连接后端服务",
+    });
+    await page.close();
+}
+
+async function capture18(browser) {
+    console.log("第 18 章：数据编辑与状态效果图");
+    const appDir = path.join(__dirname, "apps");
+    await launchStreamlit(appDir, "18_数据编辑.py", 8518);
+    const outDir = path.join(FIGURES, "18");
+    const page = await newPage(browser);
+    await shot(page, "http://127.0.0.1:8518/?section=edit", path.join(outDir, "18-2-编辑回填表单.png"), {
+        height: 1000, readyText: "保存修改",
+    });
+    await shot(page, "http://127.0.0.1:8518/?section=delete", path.join(outDir, "18-3-删除确认提示.png"), {
+        height: 900, readyText: "确认删除",
+    });
+    await page.close();
+}
+
+async function shotUrl(browser, url, outPath, {height = 1400, readyText = null, login = true} = {}) {
+    const page = await newPage(browser);
+    await shot(page, url, outPath, {height, login, readyText});
+    await page.close();
+}
+
+async function capture17(browser) {
+    console.log("第 17 章：多页面与登录守卫效果图");
+    const refRoot = path.join(REPO_ROOT, "项目参考");
+    const tmp = mkdtempSync(path.join(tmpdir(), "duty-shots-"));
+    const dbUrl = "sqlite:///" + path.join(tmp, "shots.db").replace(/\\/g, "/");
+    try {
+        if (await portInUse("http://127.0.0.1:8000/health")) {
+            throw new Error("端口 8000 已被占用，先停止旧后端再出图");
+        }
+        const backend = launchApp(path.join(refRoot, "duty-simplified"),
+            ["-m", "uvicorn", "main:app", "--port", "8000"], {DATABASE_URL: dbUrl});
+        try { await waitBackend("http://127.0.0.1:8000/health"); } catch (e) { console.error(backend.log()); throw e; }
+
+        await launchStreamlit(path.join(refRoot, "duty_frontend_basic"), "app.py", 8502);
+        const outDir = path.join(FIGURES, "17");
+
+        // 登录守卫：未登录直接访问页面
+        const page = await newPage(browser);
+        await shot(page, encodeURI("http://127.0.0.1:8502/部门管理"), path.join(outDir, "17-2-登录守卫拦截.png"), {
+            height: 1200, login: false, readyText: "请使用系统账号登录",
+        });
+        await page.close();
+
+        // 登录后多页面（单位管理）
+        await shotUrl(browser, encodeURI("http://127.0.0.1:8502/部门管理"),
+            path.join(outDir, "17-3-单位管理多页面.png"),
+            {height: 1400, login: true, readyText: "单位管理"});
+
+        // 窄屏布局（同一页面，窄视口）
+        const narrow = await browser.newPage();
+        await narrow.setViewport({width: 900, height: 1400, deviceScaleFactor: 2});
+        await narrow.goto(encodeURI("http://127.0.0.1:8502/部门管理"), {waitUntil: "networkidle2", timeout: 60000});
+        await loginIfNeeded(narrow, "单位管理");
+        await narrow.addStyleTag({content: HIDE_CSS});
+        await wait(400);
+        const clipHeight = await narrow.evaluate((maxHeight) => {
+            const container = document.querySelector("div.block-container") || document.querySelector('section[data-testid="stMain"]');
+            const last = container ? container.lastElementChild : null;
+            const bottom = last ? Math.ceil(last.getBoundingClientRect().bottom) : window.innerHeight;
+            return Math.min(maxHeight, Math.max(bottom + 24, 300));
+        }, 1400);
+        mkdirSync(outDir, {recursive: true});
+        await narrow.screenshot({path: path.join(outDir, "17-4-窄屏布局效果.png"), clip: {x:0,y:0,width:900,height:clipHeight}});
+        console.log('  → 软件工程实践-2.0/figures/17/17-4-窄屏布局效果.png');
+        await narrow.close();
+    } finally {
+        for (const child of procs) { if (!child.killed && child.exitCode === null) child.kill(); }
+        procs.length = 0;
+        await wait(1000);
+        try { rmSync(tmp, {recursive: true, force: true}); } catch (e) { console.warn(`  ! 临时目录未清理：${tmp}`); }
+    }
+}
+
+async function capture20(browser) {
+    console.log("第 20 章：成品页面效果图");
+    const refRoot = path.join(REPO_ROOT, "项目参考");
+    const tmp = mkdtempSync(path.join(tmpdir(), "duty-shots-"));
+    const dbUrl = "sqlite:///" + path.join(tmp, "shots.db").replace(/\\/g, "/");
+    try {
+        if (await portInUse("http://127.0.0.1:8000/health")) {
+            throw new Error("端口 8000 已被占用，先停止旧后端再出图");
+        }
+        const backend = launchApp(path.join(refRoot, "duty-simplified"),
+            ["-m", "uvicorn", "main:app", "--port", "8000"], {DATABASE_URL: dbUrl});
+        try { await waitBackend("http://127.0.0.1:8000/health"); } catch (e) { console.error(backend.log()); throw e; }
+        await seedRecords("http://127.0.0.1:8000");
+
+        await launchStreamlit(path.join(refRoot, "duty_frontend"), "app.py", 8501);
+        const outDir = path.join(FIGURES, "20");
+
+        // 登录页
+        await shotUrl(browser, "http://127.0.0.1:8501/", path.join(outDir, "20-2-登录页.png"),
+            {height: 1200, login: false, readyText: "请使用系统账号登录"});
+        // 首页（登录后）
+        await shotUrl(browser, "http://127.0.0.1:8501/", path.join(outDir, "20-3-首页导航.png"),
+            {height: 1400, login: true, readyText: "单位管理"});
+        // 单位管理成品页
+        await shotUrl(browser, encodeURI("http://127.0.0.1:8501/部门管理"),
+            path.join(outDir, "20-4-单位管理成品页.png"),
+            {height: 1500, login: true, readyText: "单位管理"});
+        // 统计页成品
+        await shotUrl(browser, encodeURI("http://127.0.0.1:8501/数据统计"),
+            path.join(outDir, "20-5-数据统计成品页.png"),
+            {height: 1800, login: true, readyText: "24 小时执勤分布"});
+    } finally {
+        for (const child of procs) { if (!child.killed && child.exitCode === null) child.kill(); }
+        procs.length = 0;
+        await wait(1000);
+        try { rmSync(tmp, {recursive: true, force: true}); } catch (e) { console.warn(`  ! 临时目录未清理：${tmp}`); }
+    }
+}
 async function capture19(browser) {
     console.log("第 19 章：基础版/美化版效果图");
     const refRoot = path.join(REPO_ROOT, "项目参考");
@@ -366,8 +509,13 @@ async function main() {
         defaultViewport: null,
     });
     try {
+        if (target === "14" || target === "all") await capture14(browser);
         if (target === "15" || target === "all") await capture15(browser);
+        if (target === "16" || target === "all") await capture16(browser);
+        if (target === "18" || target === "all") await capture18(browser);
         if (target === "19" || target === "all") await capture19(browser);
+        if (target === "17" || target === "all") await capture17(browser);
+        if (target === "20" || target === "all") await capture20(browser);
     } finally {
         await browser.close().catch(() => {});
         for (const child of procs) {
