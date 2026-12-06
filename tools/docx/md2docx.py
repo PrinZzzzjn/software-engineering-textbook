@@ -60,6 +60,15 @@ def _caption_of(inline):
     return None
 
 
+def _only_image(inline):
+    """段落只含一个图片时返回 (src, alt)；混有其他文字时返回 None。"""
+    children = _meaningful(inline.children)
+    if len(children) == 1 and children[0].type == "image":
+        token = children[0]
+        return token.attrs.get("src", ""), token.content.strip()
+    return None
+
+
 def _bold_only(inline):
     """独立成段、整段加粗且像标题的短句；问句与长句仍按正文强调处理。"""
     children = _meaningful(inline.children)
@@ -135,9 +144,10 @@ def _column_widths(rows, ncols: int) -> list[float]:
 
 
 class DocxBuilder:
-    def __init__(self, doc, resolve_mermaid=True):
+    def __init__(self, doc, resolve_mermaid=True, base_dir=None):
         self.doc = doc
         self.resolve_mermaid = resolve_mermaid
+        self.base_dir = Path(base_dir) if base_dir is not None else None
         self.tokens = []
         self.pending_table_caption = None
         self.warnings: list[str] = []
@@ -231,6 +241,18 @@ class DocxBuilder:
 
         if kind == "paragraph_open":
             inline = self.tokens[i + 1]
+            image = _only_image(inline)
+            if image is not None:
+                src, alt = image
+                following = self.tokens[i + 3] if i + 3 < len(self.tokens) else None
+                caption, consumed = None, 3
+                if following is not None and following.type == "paragraph_open":
+                    candidate = _caption_of(self.tokens[i + 4])
+                    if candidate and candidate["kind"] == "图":
+                        caption, consumed = candidate, 4
+                self._add_picture(src, caption, alt)
+                return i + consumed
+
             caption = _caption_of(inline)
             if caption:
                 if caption["kind"] == "表":
@@ -347,6 +369,28 @@ class DocxBuilder:
             width_mm = natural_w * FIGURE_MAX_HEIGHT_MM / natural_h
         p = self.doc.add_paragraph(style="图片样式")
         p.add_run().add_picture(str(png), width=Mm(width_mm))
+        if caption is not None:
+            self._add_caption(caption)
+        else:
+            self.warnings.append("插图缺少图题")
+
+    def _add_picture(self, src: str, caption, alt: str = "") -> None:
+        """插入 Markdown 图片段：相对 base_dir 解析，按版心宽缩放。"""
+        path = Path(src)
+        if not path.is_absolute():
+            path = (self.base_dir or Path.cwd()) / path
+        if not path.exists():
+            self.warnings.append(f"图片文件缺失：{src}")
+            p = self.doc.add_paragraph(style="Normal")
+            self._add_run(p, alt or src)
+            return
+        with Image.open(path) as image:
+            px_w, px_h = image.size
+        width_mm = FIGURE_MAX_WIDTH_MM
+        if px_w and px_h * width_mm / px_w > FIGURE_MAX_HEIGHT_MM:
+            width_mm = px_w * FIGURE_MAX_HEIGHT_MM / px_h
+        p = self.doc.add_paragraph(style="图片样式")
+        p.add_run().add_picture(str(path), width=Mm(width_mm))
         if caption is not None:
             self._add_caption(caption)
         else:
@@ -499,7 +543,8 @@ class DocxBuilder:
         return i
 
 
-def convert_markdown(doc, text: str, *, resolve_mermaid: bool = True) -> DocxBuilder:
-    builder = DocxBuilder(doc, resolve_mermaid=resolve_mermaid)
+def convert_markdown(doc, text: str, *, resolve_mermaid: bool = True,
+                     base_dir=None) -> DocxBuilder:
+    builder = DocxBuilder(doc, resolve_mermaid=resolve_mermaid, base_dir=base_dir)
     builder.render(text)
     return builder

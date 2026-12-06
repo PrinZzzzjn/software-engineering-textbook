@@ -157,7 +157,7 @@ def add_front_section(doc, filename: str, header: str) -> None:
     set_page_numbering(section, fmt="lowerRoman", start=1)
     before = len(doc.paragraphs)
     text = (SOURCE / filename).read_text(encoding="utf-8")
-    convert_markdown(doc, text)
+    convert_markdown(doc, text, base_dir=SOURCE)
     _restyle_first_heading(doc, before, "前置标题")
 
 
@@ -218,7 +218,7 @@ def add_body_section(doc, filename: str) -> str:
     clear_first_page(section)
     set_vertical_alignment(section, "top")
     set_page_numbering(section, fmt="decimal")
-    builder = convert_markdown(doc, text)
+    builder = convert_markdown(doc, text, base_dir=SOURCE)
     for warning in builder.warnings:
         print(f"  ! {filename}: {warning}")
     return title
@@ -235,7 +235,7 @@ def add_appendix(doc, filename: str, header: str) -> None:
     set_vertical_alignment(section, "top")
     set_page_numbering(section, fmt="decimal")
     before = len(doc.paragraphs)
-    builder = convert_markdown(doc, path.read_text(encoding="utf-8"))
+    builder = convert_markdown(doc, path.read_text(encoding="utf-8"), base_dir=path.parent)
     _restyle_first_heading(doc, before, "前置标题")
     for warning in builder.warnings:
         print(f"  ! {filename}: {warning}")

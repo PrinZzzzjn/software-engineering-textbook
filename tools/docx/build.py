@@ -184,7 +184,8 @@ def main(argv=None) -> int:
         print(f"模板：{template}")
 
     doc = Document(str(template))
-    builder = convert_markdown(doc, text, resolve_mermaid=not args.no_figure)
+    builder = convert_markdown(doc, text, resolve_mermaid=not args.no_figure,
+                               base_dir=source.parent)
 
     core = doc.core_properties
     core.title = title
