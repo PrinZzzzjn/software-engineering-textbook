@@ -28,6 +28,20 @@ const HIDE_CSS = `
   [data-testid="stToolbar"], [data-testid="stDecoration"],
   [data-testid="stStatusWidget"], [data-testid="stAppDeployButton"],
   #MainMenu, header[data-testid="stHeader"] { display: none !important; }
+  /* 放大截图中的文字，使其在 Word 版心宽度下接近正文可读大小 */
+  html, body, [class*="st-"] { font-size: 22px !important; }
+  p, label, span, li, div, input, textarea, button, [data-baseweb="select"] * { font-size: 22px !important; line-height: 1.5 !important; }
+  [data-testid="stWidgetLabel"] p, [data-testid="stWidgetLabel"] label,
+  [data-testid="stMarkdownContainer"] p, [data-testid="stCaptionContainer"] p { font-size: 22px !important; }
+  [data-testid="stMetricValue"] { font-size: 2.4rem !important; }
+  [data-testid="stMetricLabel"] p, [data-testid="stMetricLabel"] label { font-size: 1.1rem !important; }
+  .stDataFrame, [data-testid="stDataFrame"], [data-testid="stTable"] { font-size: 20px !important; }
+  h1 { font-size: 2.2rem !important; }
+  h2 { font-size: 1.8rem !important; }
+  h3, [data-testid="stSubheader"] { font-size: 1.4rem !important; }
+  /* 放宽输入控件高度，避免字大后拥挤 */
+  [data-baseweb="input"] input, [data-baseweb="select"] > div { min-height: 48px !important; }
+  .stButton button, .stFormSubmitButton button { min-height: 48px !important; padding: 0.5rem 1rem !important; }
 `;
 const PYTHON = process.env.PYTHON || "python";
 
