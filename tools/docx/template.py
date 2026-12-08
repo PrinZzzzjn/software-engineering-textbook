@@ -105,6 +105,27 @@ def _set_outline(style, level: int) -> None:
                               "w:sectPr", "w:pPrChange")
 
 
+def _set_caption_spacing(doc) -> None:
+    """收紧题注段前间距：表题 0.5 行，图题段前/段后各 0.25 行。"""
+    # 以文档网格 15.7 pt/行为准；beforeLines/afterLines 为百分之一行
+    for name, before_lines, after_lines in (("表格标注", 50, 0), ("图片标注", 25, 25)):
+        style = doc.styles[name]
+        ppr = style.element.get_or_add_pPr()
+        spacing = ppr.find(qn("w:spacing"))
+        if spacing is None:
+            spacing = OxmlElement("w:spacing")
+            ppr.insert_element_before(
+                spacing, "w:ind", "w:contextualSpacing", "w:mirrorIndents",
+                "w:suppressOverlap", "w:jc", "w:textDirection", "w:textAlignment",
+                "w:textboxTightWrap", "w:outlineLvl", "w:divId", "w:cnfStyle",
+                "w:rPr", "w:sectPr", "w:pPrChange",
+            )
+        spacing.set(qn("w:beforeLines"), str(before_lines))
+        spacing.set(qn("w:before"), str(round(before_lines * 15.7 / 100 * 20)))
+        spacing.set(qn("w:afterLines"), str(after_lines))
+        spacing.set(qn("w:after"), str(round(after_lines * 15.7 / 100 * 20)))
+
+
 def _add_book_styles(doc) -> None:
     """参考书没有的本书扩展样式。"""
     # 目录层级：专题=1 级、章=2 级、节以下不进目录
@@ -143,6 +164,8 @@ def _add_book_styles(doc) -> None:
     caption.paragraph_format.space_before = Pt(6)
     caption.paragraph_format.space_after = Pt(0)
     caption.paragraph_format.keep_with_next = True
+
+    _set_caption_spacing(doc)
 
 
 def _fix_section(doc) -> None:

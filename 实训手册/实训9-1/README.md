@@ -15,7 +15,7 @@
 
 - 已按上一实训 B 档达标；若未完成，使用教师 `snapshot-b/`。
 - 领取本目录 `starter/`；注意当前终端位于 `main.py` 所在目录。
-- Python 3.12 或兼容版本；依赖见 `starter/requirements.txt`。
+- Python 3.12；依赖见 `starter/requirements.txt`。
 
 ## 三、时间安排
 

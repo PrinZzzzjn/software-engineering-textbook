@@ -50,13 +50,21 @@
 ## 四、命令与验证
 
 - 课堂以 Ubuntu（bash）为主，PowerShell 只作对照。每条命令后面都给了预期输出。
-- 内网安装依赖：
+- 课堂机已装 Python 3.12，wheelhouse 稳定路径为 `/opt/course/wheelhouse`（非 root 安装时为 `$HOME/.local/share/course/wheelhouse`）。
+- 创建虚拟环境并激活：
 
 ```bash
-python -m pip install --no-index --find-links=<wheelhouse 路径> -r requirements.txt
+python3.12 -m venv venv
+source venv/bin/activate
 ```
 
-- 正常安装：
+- 内网安装依赖（课堂统一用这一条）：
+
+```bash
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
+```
+
+- 联网准备机（教师）可以用：
 
 ```bash
 python -m pip install -r requirements.txt

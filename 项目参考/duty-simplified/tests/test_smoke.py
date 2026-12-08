@@ -15,31 +15,33 @@ def test_departments_list():
 
 
 def test_department_crud():
+    # 用唯一编码，避免与 main.py 导入时 seed 的 D001 冲突
+    dept_code = f"D{uuid.uuid4().hex[:6]}"
     # 新增
     r = client.post(
         "/departments",
-        json={"dept_code": "D001", "full_name": "一中队", "address": "一号营区"},
+        json={"dept_code": dept_code, "full_name": "一中队", "address": "一号营区"},
     )
     assert r.status_code == 201
 
     # 重复
     r = client.post(
         "/departments",
-        json={"dept_code": "D001", "full_name": "一中队"},
+        json={"dept_code": dept_code, "full_name": "一中队"},
     )
     assert r.status_code == 400
 
     # 详情
-    r = client.get("/departments/D001")
+    r = client.get(f"/departments/{dept_code}")
     assert r.status_code == 200
-    assert r.json()["dept_code"] == "D001"
+    assert r.json()["dept_code"] == dept_code
 
     # 不存在的编码
     r = client.get("/departments/D404")
     assert r.status_code == 404
 
     # 删除
-    r = client.delete("/departments/D001")
+    r = client.delete(f"/departments/{dept_code}")
     assert r.status_code == 204
 
 

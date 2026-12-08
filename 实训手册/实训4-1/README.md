@@ -33,19 +33,21 @@
 
 - 读过第 3 章 3.3–3.4：五个端点、输入模型、`HTTPException`。
 - 读过第 4 章 4.1–4.5：表、模块、接口组、分层、六文件、`Depends`。
-- Python 3.10 及以上；`fastapi`、`uvicorn`、`pydantic` 已安装。
+- Python 3.12；`fastapi`、`uvicorn`、`pydantic` 已安装。
 - 打开 `starter/`，准备空白设计文档模板与记录表（本目录已提供）。
 
-安装依赖：
+课堂安装依赖（Ubuntu 20.04 内网，统一用这一条）：
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
+```
+
+联网准备机（教师）可以用：
 
 ```bash
 python -m pip install -r requirements.txt
-```
-
-内网：
-
-```bash
-python -m pip install --no-index --find-links=<wheelhouse 路径> -r requirements.txt
 ```
 
 ## 四、4 学时安排
@@ -68,7 +70,7 @@ python -m pip install --no-index --find-links=<wheelhouse 路径> -r requirement
 在 `starter/` 目录执行：
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 

@@ -4,16 +4,16 @@
 
 ## 启动
 
-要求 Python 3.10 及以上。在本目录执行：
+要求 Python 3.12。在本目录执行：
 
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
-若 PowerShell 不允许激活脚本，可不激活，直接执行 `.\venv\Scripts\python.exe -m pip ...` 与 `.\venv\Scripts\python.exe -m uvicorn ...`。Linux/macOS 使用 `source venv/bin/activate`。
+Ubuntu 下激活用 `source venv/bin/activate`；如果不想激活，直接执行 `venv/bin/python -m pip ...` 与 `venv/bin/python -m uvicorn ...`。Windows 下对应 `.\venv\Scripts\Activate.ps1`。
 
 浏览器打开 <http://127.0.0.1:8000/docs>。`GET /health` 返回 `{"status": "healthy"}`，业务路径为 `/departments` 与 `/departments/{dept_code}`，没有 `/api/v1` 前缀。停止服务按 `Ctrl+C`。
 

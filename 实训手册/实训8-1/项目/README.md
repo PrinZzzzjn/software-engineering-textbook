@@ -3,9 +3,9 @@
 ## 启动
 
 ```bash
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 uvicorn main:app --reload
 ```
 

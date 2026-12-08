@@ -4,10 +4,10 @@
 
 ## 运行
 
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 python -m streamlit run app.py
 ```
 

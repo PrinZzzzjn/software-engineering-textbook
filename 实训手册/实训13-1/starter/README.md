@@ -8,11 +8,11 @@
 
 ## 启动
 
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m pip install pytest httpx
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
+python -m pip install --no-index --find-links=/opt/course/wheelhouse pytest httpx
 python -m uvicorn main:app --port 8000
 ```
 
@@ -20,7 +20,7 @@ python -m uvicorn main:app --port 8000
 
 ## 基线测试
 
-```powershell
+```bash
 python -m pytest -q
 ```
 

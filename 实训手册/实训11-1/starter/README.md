@@ -4,12 +4,12 @@
 
 ## 启动
 
-要求 Python 3.10 及以上。在本目录执行：
+要求 Python 3.12。在本目录执行：
 
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
@@ -119,8 +119,8 @@ python -m uvicorn main:app --port 8000
 
 在实训根目录执行（测试会把数据库指向系统临时目录，不在仓库生成 `duty.db`）：
 
-```powershell
-python -m pytest 项目\tests -q
+```bash
+python -m pytest 项目/tests -q
 ```
 
 `tests/test_api.py` 覆盖：三条规则的正常、冲突与边界用例；校验顺序；失败后无残留；哨位与执勤记录的 CRUD、分页、过滤、404、422；三种身份的写权限矩阵；9-1 的账号与权限回归；8-1 的注册/登录/`me` 回归。详细实测见 `../验证记录.md`。

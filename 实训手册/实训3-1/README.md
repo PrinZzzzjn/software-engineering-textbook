@@ -32,20 +32,22 @@
 ## 三、课前准备
 
 - 读完教材 3.1–3.4，能区分 HTTP 方法、URL、请求体与状态码。
-- Python 3.12 或兼容版本；`fastapi`、`uvicorn` 已安装（教室机通常预装；未装见下方命令）。
+- Python 3.12；`fastapi`、`uvicorn` 已安装（教室机通常预装；未装见下方命令）。
 - 一个空白 `记录表.md`（本目录已提供）。
 - 终端、浏览器；内网环境准备 `/openapi.json` 备用通道。
 
-安装依赖：
+课堂安装依赖（Ubuntu 20.04 内网，统一用这一条）：
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
+```
+
+联网准备机（教师）可以用：
 
 ```bash
 python -m pip install -r requirements.txt
-```
-
-内网：
-
-```bash
-python -m pip install --no-index --find-links=<wheelhouse 路径> -r requirements.txt
 ```
 
 ## 四、4 学时安排
@@ -69,7 +71,7 @@ python -m pip install --no-index --find-links=<wheelhouse 路径> -r requirement
 在 `starter/` 目录执行：
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
@@ -85,7 +87,7 @@ curl -i http://127.0.0.1:8000/health
 
 | 现象 | 先查什么 | 怎么改 |
 | --- | --- | --- |
-| `ModuleNotFoundError: fastapi` | 依赖是否装在当前 Python | `python -m pip install -r requirements.txt` |
+| `ModuleNotFoundError: fastapi` | 依赖是否装在当前 Python | `python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt` |
 | `Could not import module "main"` | 当前目录有没有 `main.py` | 进入 `starter/`，确认文件名 |
 | `/docs` 打不开或空白 | 服务是否启动；内网 CDN | 先看终端是否 `Application startup complete`；空白改用 `/openapi.json` |
 | 所有接口 404 | 装饰器路径、HTTP 方法、启动目录 | 对照五个装饰器，统一 `/departments` |

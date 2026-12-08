@@ -4,12 +4,12 @@
 
 ## 启动
 
-要求 Python 3.10 及以上。在本目录执行：
+要求 Python 3.12。在本目录执行：
 
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --no-index --find-links=/opt/course/wheelhouse -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
@@ -97,8 +97,8 @@ python -m uvicorn main:app --port 8000
 
 在实训根目录执行（测试会把数据库指向系统临时目录，不在仓库生成 `duty.db`）：
 
-```powershell
-python -m pytest 项目\tests -q
+```bash
+python -m pytest 项目/tests -q
 ```
 
 `tests/test_api.py` 覆盖：匿名 401 / 普通用户 403 / 管理员 200；用户列表分页、固定排序与字段过滤；修改用户 200/400/404/422；禁用后登录 401；department 与 personnel 写操作的 401/403/201/200/204；读接口公开；8-1 注册/登录/`me` 回归；7-1 查询回归。详细实测见 `../验证记录.md`。
